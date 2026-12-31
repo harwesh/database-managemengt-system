@@ -1,0 +1,973 @@
+Meridian Museum: Loan Coordination Design (Tasks 1 to
+3)
+Task 1: Requirements and alternative designs
+Operational users and shared information
+User
+Registrar
+Creates or uses
+Creates LOAN records and custody
+periods
+Requests loans and plans exhibitions Artifact identity, both catalog descriptions, display dates and slots
+Agrees terms and receives notices
+Conservator or inspector Creates condition reports
+Gallery planner
+Information that must be shared
+Loan reference, lender, objects, dates, location, handover status
+Curator
+Lender
+Assigns display slots
+Owned or lent objects, agreed value, expiry, contact details
+Accession number, custody period, grade, evidence files
+Loan expiry, object, exhibition and slot availability
+Rules that drive the comparison
+• Legal ownership says who holds title and in what share. Loan custody says who physically holds the object and
+when. Exhibition placement says which slot it occupies. None of these can be inferred from another.
+• A loan has one lender and several artifacts. One artifact can have successive loans. The problem to remove is filing
+condition reports by lender name.
+The three alternatives differ in what carries identity and how history is represented. Renaming LOAN to AGREEMENT
+or BORROWING would keep the same key, relationship degrees and history, so it would be the same model and is not
+counted as an alternative.
+1
+Alternative A: dated LENDS relationship
+end_date
+lender_no
+start_date
+agreed_value
+accession_no
+LENDER
+M
+LENDS
+N
+ARTIFACT
+1
+HAS_EVIDENCE
+N
+CONDITION_ENTRY
+custody_from
+custody_to
+entry_no
+A diamond with attributes is an M:N relationship with history. CONDITION_ENTRY depends on the dated occurrence.
+Requirement
+LOAN creators and shared data
+Dated relationship vs identified LOAN
+Separate records vs shared PERSON
+Custody and condition evidence
+Owner of LOAN_OBJECT evidence
+Failure case it resolves
+Limitation / counterexample
+Response
+Registrar enters one dated row per lender and artifact; curator and planner read the dates.
+A dated relationship. It is identified by lender, artifact and start_date; there is no loan of its own.
+Uses separate LENDER and employee records. A curator who lends is entered twice, so a phone change can update only one copy.
+custody_from and custody_to sit on the relationship; entries are numbered within it.
+There is no LOAN_OBJECT. The LENDS occurrence (lender, artifact, start_date) owns the evidence.
+An artifact lent in 2025 and again in 2026 keeps two separate histories instead of one overwritten "current lender".
+Lender L1 signs one loan for objects A1, A2 and A3. Three rows repeat the dates; extending only two leaves one agreement with two expiry dates.
+2
+Alternative B: independently identified LOAN with LOAN_OBJECT
+loan_ref
+line_no
+LENDER 1 MAKES N LOAN 1 CONTAINS N LOAN_OBJECT
+1
+N IS_FOR 1 ARTIFACT
+ABOUT 1
+ARTIFACT
+HAS_CUSTODY
+N
+N
+CONDITION_REPORT
+N DOCUMENTS
+0..1 CUSTODY_PERIOD
+custody_seq
+This gives a ternary-free core: each link is binary, and repeating objects are resolved through LOAN_OBJECT.
+Requirement
+LOAN creators and shared data
+Dated relationship vs identified LOAN
+Separate records vs shared PERSON
+Custody and condition evidence
+Owner of LOAN_OBJECT evidence
+Failure case it resolves
+Limitation / counterexample
+Response
+Registrar creates LOAN and its objects; curator, planner and inspector refer to loan_ref and artifact_id.
+LOAN is an identified occurrence that exists before any object moves. It holds lender, dates and status once.
+Shared PERSON with LENDER and EMPLOYEE roles (the specialisation is detailed in the EER model, Task 5). One person and one contact record.
+LOAN_OBJECT has 0 or more custody periods. Each report names the ARTIFACT and, where relevant, the custody period.
+LOAN owns LOAN_OBJECT; LOAN_OBJECT owns CUSTODY_PERIOD. CONDITION_REPORT has its own identity, so pre-loan evidence is possible.
+A three-object loan is extended once, and damage is traced to one object in one custody period.
+Movements that have no loan (for example, return to an owner after a dispute) need an extra movement record.
+3
+Alternative C: artifact-centred custody event history
+event_seq
+occurred_at
+FROM_PARTY
+1
+N
+ARTIFACT 1
+UNDERGOES N
+CUSTODY_EVENT
+PARTY
+N
+1
+N
+1
+TO_PARTY
+RECORDS
+UNDER
+N
+0..1
+CONDITION_NOTE
+note_no
+LOAN_AGREEMENT
+History is append-only; CUSTODY_EVENT is weak under ARTIFACT and links two parties.
+Requirement
+LOAN creators and shared data
+Dated relationship vs identified LOAN
+Separate records vs shared PERSON
+Custody and condition evidence
+Owner of LOAN_OBJECT evidence
+Failure case it resolves
+Limitation / counterexample
+Response
+Registrar records every handover; the loan agreement is optional supporting paperwork.
+History is a chain of events. A LOAN_AGREEMENT is identified but does not itself state who holds the object.
+One PARTY identity for lenders, staff and institutions; roles come from the position in each event.
+Custody is derived from consecutive events. Condition notes are taken at each handover.
+No LOAN_OBJECT: CUSTODY_EVENT, owned by ARTIFACT, owns the notes. The loan objects are those appearing in events under the agreement.
+An object handed lender to courier to museum shows exactly where damage appeared.
+A signed loan whose objects have not yet moved cannot say which objects it covers or their agreed values.
+4
+Comparison and choice
+Criterion
+Identity of a loan
+Core relationship form
+History
+Multi-object loan
+Evidence anchored to
+A
+None
+M:N with dates
+Dated rows
+Repeated
+Lending occurrence
+B
+loan_id
+Associative weak entity
+Loan plus custody periods
+Stored once
+Artifact and custody period
+C
+Agreement only
+Event linked to two parties
+Append-only events
+Incomplete before movement
+Handover event
+Choice: B. It matches the rule that one loan belongs to one lender and contains multiple artifacts. It borrows from C the
+idea of keeping each physical custody interval separately.
+Re-evaluation for shared ownership
+A baseline that stores a single owner on ARTIFACT must be modified, not redesigned. Add
+OWNERSHIP_SHARE(artifact, share_seq, holder, share_pct, valid_from, valid_to). If A17 changes on 1 June from P1
+100% to P1 60% and P2 40% during loan L204, the old share is closed and two new shares are added. The loan, its
+custody period and earlier condition reports are unchanged. The same history table can be added to A, B or C because
+ownership is separate from custody.
+Task 2: Entities, attributes and keys
+Entity
+PERSON
+ORGANIZATION
+CONTACT_PARTY
+LENDER
+EMPLOYEE
+ARTIFACT
+LOAN
+EXHIBITION
+COLLECTION_UNIT
+Kind
+Independent
+Independent
+Independent (union)
+Role of PERSON
+Role of PERSON
+Independent
+Independent
+Independent
+Independent
+Primary key
+person_id
+org_id
+contact_id
+person_id
+person_id
+artifact_id
+loan_id
+exhibition_id
+unit_id
+CONDITION_REPORT
+DISPLAY_SLOT
+LOAN_OBJECT
+EVIDENCE_ITEM
+OWNERSHIP_SHARE
+CUSTODY_PERIOD
+Independent
+Existence-dependent on EXHIBITION
+Existence-dependent on LOAN
+Existence-dependent on report
+Existence-dependent on ARTIFACT
+Identified occurrence
+report_id
+(exhibition_id, slot_no)
+(loan_id, line_no)
+(report_id, item_no)
+(artifact_id, share_seq)
+custody_id
+Business candidate key
+None reliable
+None assumed
+None
+lender_no
+staff_no
+accession_no
+loan_ref
+exhibition_code (if issued)
+unit_name, if the museum
+keeps it unique
+None
+Owner-scoped: slot_no
+(loan_id, artifact_id)
+None
+(artifact_id, contact_id,
+valid_from)
+(loan_id, line_no, start_ts)
+CUSTODY_PERIOD was drawn as a weak entity in the Alternative B sketch. In the detailed model it receives its own
+custody_id, because condition reports refer to it directly; it remains compulsory under its LOAN_OBJECT.
+Attribute classification
+Attribute
+Contact information
+Classification
+Composite and multivalued
+Person name
+CollectionType
+Source dates (recorded_on)
+start_date, end_date
+Reason
+A contact can have several phones, each with number, type
+and priority
+Given, middle, family and suffix
+Simple, single-valued, coded domain One type per collection unit (assumption); becomes an
+entity if it gains its own data
+Simple, stored
+recomputed
+Simple, stored
+Composite
+Date a description was recorded in a source; cannot be
+Agreed loan facts
+5
+Attribute
+days_to_expiry, custody_days
+loan_total_value
+Classification
+Derived
+Derived
+Reason
+Computed from dates
+Sum of LOAN_OBJECT agreed values per currency
+Can an exhibition name identify a display slot?
+No. A name can be reused (a revival of "Treasures of the Deccan"), renamed or spelled differently, and it says nothing
+about which slot is meant. Slot 3 exists in many exhibitions, so the key is (exhibition_id, slot_no). Names are unreliable
+identifiers for people too: two lenders can share a name, one lender can change theirs, and transliterations vary. Filing a
+report under "R. Kumar" cannot show which person or which physical object is meant.
+Why each key is chosen
+• Surrogate keys (person_id, artifact_id, loan_id and so on) carry no meaning, so they stay stable when labels change.
+• accession_no, loan_ref, lender_no and staff_no are real business labels, kept UNIQUE and NOT NULL but not used
+for relationships.
+• Weak entity keys include the owner key, so a local number only needs to be unique within its owner.
+• UNIQUE(loan_id, artifact_id) stops the same object being listed twice in one loan while still allowing successive loans.
+Concurrent registration
+The database, not the client, issues identifiers through identity columns or sequences. Each call returns a different value
+even when two registrars work at once; gaps after a rollback are acceptable. For local numbers such as line_no or
+slot_no, lock the parent row, read the maximum and insert in one transaction. The primary key rejects any duplicate that
+slips through.
+BEGIN;
+SELECT loan_id FROM loan WHERE loan_id = 204 FOR UPDATE;
+INSERT INTO loan_object (loan_id, line_no, artifact_id)
+SELECT 204, COALESCE(MAX(line_no),0) + 1, 17
+FROM loan_object WHERE loan_id = 204;
+COMMIT;
+Task 3: Relationships and structural constraints
+Binary associations and a possible ternary
+LENDER to LOAN, LOAN to LOAN_OBJECT and CURATOR to EXHIBITION are binary. A ternary LIAISES(LENDER,
+CURATOR, EXHIBITION) is justified only if the museum records which curator deals with which lender for which
+exhibition. That liaison differs from the single lead curator of an exhibition. The current rules do not require it, so it is a
+conditional extension and is not part of the core model. It is M:N:P, with each of the three optional.
+Ternary instance and projection test
+LIAISES tuple
+t1
+t2
+t3
+Lender
+L1
+L1
+L2
+Curator
+C1
+C2
+C1
+Exhibition
+E2
+E1
+E1
+Projection
+(Lender, Curator)
+(Curator, Exhibition)
+(Lender, Exhibition)
+Pairs
+(L1,C1), (L1,C2), (L2,C1)
+(C1,E2), (C2,E1), (C1,E1)
+(L1,E2), (L1,E1), (L2,E1)
+Joining all three projections returns t1, t2, t3 and the extra tuple (L1, C1, E1). Each of its pairs exists, but the fact as a
+whole was never recorded. The three binaries therefore do not reconstruct the ternary.
+Effect on custody and evidence: if L1's object in E1 is found damaged during a custody period, the reconstructed data
+names both C2 (correct) and C1 (wrong) as liaison. The alert could go to the wrong curator.
+6
+Compulsory links and independent parents
+Compulsory (child needs parent)
+LOAN needs one LENDER
+LOAN_OBJECT needs one LOAN and one ARTIFACT
+DISPLAY_SLOT needs one EXHIBITION
+CUSTODY_PERIOD needs one LOAN_OBJECT
+CONDITION_REPORT needs one ARTIFACT
+May exist with no dependent records
+LENDER with no loans
+ARTIFACT never yet borrowed
+EXHIBITION with no slots yet
+LOAN_OBJECT not yet delivered
+ARTIFACT with no report
+A LOAN itself needs at least one LOAN_OBJECT, so the header and its first object are inserted in one transaction.
+Minimum and maximum participation
+Relationship
+LOAN contains LOAN_OBJECT
+LOAN_OBJECT has
+CUSTODY_PERIOD
+CUSTODY_PERIOD documented by
+REPORT
+REPORT has EVIDENCE_ITEM
+First side
+LOAN (1,N)
+Second side
+LOAN_OBJECT (1,1)
+EXHIBITION has DISPLAY_SLOT
+Defence
+A loan with nothing borrowed is
+meaningless
+LOAN_OBJECT (0,N) CUSTODY_PERIOD (1,1) Delivery may not have happened;
+moves create more periods
+CUSTODY_PERIOD
+(1,N)
+REPORT (1,N)
+supporting evidence
+SHARE (1,1)
+time
+EXHIBITION (0,N)
+drawn
+REPORT (0,1) Receipt check is compulsory; some
+reports precede any loan
+EVIDENCE_ITEM (1,1) A claim about condition needs
+ARTIFACT has OWNERSHIP_SHARE ARTIFACT (1,N)
+Title can be shared and changes over
+SLOT (1,1)
+Planning can start before slots are
+Missing LOAN_OBJECT evidence. Before delivery, no custody period and no report is valid. Once a custody period
+opens, a missing report or evidence item means the museum cannot show the condition at handover, so later damage
+cannot be assigned to a period. The opening transaction should be rejected. A return report should also be required
+before the period is closed; this is a state rule that an ER cardinality cannot express.
+Where dated and quantitative facts belong
+Fact
+Loan start, end, status
+agreed_value, currency
+from_date, to_date of display
+share_pct, valid_from, valid_to
+start_ts, end_ts
+grade, inspected_at
+Placed on
+LOAN
+LOAN_OBJECT
+DISPLAY_ASSIGNMENT
+OWNERSHIP_SHARE
+CUSTODY_PERIOD
+CONDITION_REPORT
+Reason
+One value for the whole agreement
+Differs for each object on each loan
+An object can move between slots
+Title history is independent of loans
+Physical possession can have several intervals
+Describes one inspection
+Composite placement-to-slot constraint
+DISPLAY_ASSIGNMENT refers to a slot with the pair (exhibition_id, slot_no). Both are NOT NULL and are checked
+together as one composite foreign key to DISPLAY_SLOT. Separate foreign keys could accept an existing exhibition
+with a slot number that belongs only to another exhibition. The assignment also refers to (loan_id, line_no) of
+LOAN_OBJECT.
+FOREIGN KEY (exhibition_id, slot_no)
+    REFERENCES display_slot (exhibition_id, slot_no),
+FOREIGN KEY (loan_id, line_no)
+    REFERENCES loan_object (loan_id, line_no)
+Triggers or transactional checks must also ensure that display dates fall within both the loan and exhibition dates, and
+that neither a slot nor a physical artifact has overlapping assignments.
+7
+Meridian Museum: Loan Coordination Model (Tasks 4 to 6)
+Design re-evaluation: shared and changing legal ownership
+Decision: modify the design; do not redesign it. The baseline from Tasks 1 to 3 is a LOAN core (lender, loan, loan
+object, artifact) with at most one owner per artifact. The new requirement breaks only the single-owner assumption.
+Loans, loan objects, display placement and condition evidence stay as they are.
+Concern
+Legal ownership
+Lending party
+changes
+Temporary custody
+Exhibition placement
+Condition evidence
+Recorded in
+OWNERSHIP_SHARE (dated shares)
+LOAN to LENDER; ARTIFACT current lender
+Changes when
+A sale, gift or inheritance alters shares
+A new loan is agreed, or the current lender
+CUSTODY_PERIOD
+DISPLAY_ASSIGNMENT
+CONDITION_REPORT, EVIDENCE_ITEM
+The object physically moves or is returned
+The gallery plan changes
+An inspection takes place
+Worked case. Artifact A17 is owned 100% by person P1 and arrives on 5 March under loan L204. On 1 June ownership
+becomes P1 60% and P2 40%. The 100% row is closed with valid_to = 1 June and two rows are opened from that date.
+L204, its line and its custody period are not edited. A report made on 10 June still attaches to A17 and to the same
+custody period.
+Assumptions and business rules
+• Each loan has one lender of record and at least one loan object. An artifact appears at most once in a given loan.
+• Lenders are people, following the Task 5 hierarchy. An institution can own objects and receive notifications, and it
+lends through a named representative. If an institution itself had to be the lender of record, LENDER would need to
+become a union category.
+• Ownership intervals are half-open [valid_from, valid_to). Shares in force for an artifact must total exactly 100% at any
+date. A change is applied in one transaction.
+• When a loan is created, the current lender of each artifact must match the loan lender. A later change does not rewrite
+old loans.
+• Every custody period has at least one condition report (taken at receipt). Every report has at least one evidence item.
+Reports made before or between loans have no custody period.
+• Custody periods for one artifact cannot overlap. A display assignment must fall within its loan dates, and one slot
+cannot hold two assignments at the same time.
+• Each artifact belongs to one of the 8 collection units, and each curator is assigned to one unit.
+1
+Task 4: Chen ER, Figure 1: loan core and display placement
+CONTACT_PARTY
+EMPLOYEE
+ARTIFACT
+artifact_id
+reference_value
+1
+1
+0..1
+APPROVES
+NOTIFIES
+REFERS_TO
+lender_since
+days_to_expiry
+line_no
+N
+N
+N
+agreed_value
+LENDER 1 BELONGS_TO N LOAN 1 CONTAINS N LOAN_OBJECT
+1
+currency
+valued_on
+loan_id
+status
+start_date end_date
+SCHEDULED
+exhibition_id title
+N
+EXHIBITION
+N
+1 HAS_SLOT N DISPLAY_SLOT 1 USES N DISPLAY_ASSIGNMENT
+to_date
+slot_no gallery_room
+assignment_id from_date
+CURATES
+1
+CURATOR
+Dashed grey boxes are repeated references to an entity defined elsewhere, not new entities. Red figures are cardinalities.
+2
+Task 4: Figure 2: borrowed object path (identity, descriptions, ownership)
+unit_id
+COLLECTION_UNIT 1
+ASSIGNED N CURATOR
+unit_name
+1
+HELD_IN
+artifact_id
+reference_value
+version_no description
+N
+LENDER 1 CURRENT_LENDER N
+ARTIFACT 1 DESCRIBED_AS N ARTIFACT_DESCRIPTION
+1
+N
+accession_no
+HAS_SHARE
+FROM_SOURCE
+N
+1
+CONTACT_PARTY 1 HELD_BY
+N OWNERSHIP_SHARE
+deed_ref
+DESCRIPTION_SOURCE
+source_code source_name
+share_seq
+valid_to
+share_pct valid_from
+ARTIFACT is the single physical object. The loan register and gallery plan wording are separate ARTIFACT_DESCRIPTION rows from different sources, so neither overwrites the other.
+3
+Task 4: Figure 3: custody periods and condition evidence path
+end_ts custody_days
+start_ts
+RECEIVED_BY 1
+REGISTRAR
+custody_id
+N
+LOAN_OBJECT 1
+COVERS N CUSTODY_PERIOD N
+KEPT_AT 1
+LOCATION
+0..1
+location_id climate_class
+DOCUMENTS
+INSPECTED_BY 1
+EMPLOYEE
+report_id
+N
+N
+ARTIFACT
+1 ABOUT
+N CONDITION_REPORT
+1
+N
+GRADED_AS 1 CONDITION_GRADE
+grade_code severity_rank
+report_type
+remarks
+inspected_at
+HAS_EVIDENCE
+N
+item_no
+sha256
+EVIDENCE_ITEM
+file_uri
+captured_at
+A report always identifies the physical ARTIFACT and may also identify the custody period. It is never filed by lender name. The DOCUMENTS link reads: a custody period has 1 or more reports; a report has 0 or 1 custody
+period.
+4
+Legend
+Symbol
+Rectangle / double rectangle
+Diamond / double diamond
+Single line / double line
+1, N, M, 0..1
+Solid / dashed underline
+Double ellipse / dashed ellipse
+Dashed grey rectangle
+Meaning
+Strong entity / weak entity
+Relationship / identifying relationship
+Partial (optional) / total (compulsory) participation
+Cardinality of the entity at that end
+Key / partial (local) key
+Multivalued / derived attribute
+Repeated reference, used to avoid long crossing lines
+Repeated references. CUSTODY_PERIOD and CONDITION_REPORT are defined once, in Figure 3. The ARTIFACT
+and LOAN_OBJECT boxes there are the same entities as in Figures 1 and 2. Joining the figures on their keys gives one
+model.
+Cardinality and participation from the business rules
+Relationship
+Loan belongs to lender
+Loan contains line
+Line refers to artifact
+Loan notifies contact
+Loan approved by
+Current lender
+Held in unit
+Curator assigned
+Has ownership share
+Share held by
+Described as
+Description source
+Exhibition has slot
+Exhibition curated by
+Line scheduled
+Assignment uses slot
+Custody covers line
+Custody location
+Custody received by
+Report documents custody
+Report about artifact
+Report grade
+Report inspector
+Report has evidence
+First side (min,max)
+LOAN (1,1)
+LOAN (1,N)
+LOAN_OBJECT (1,1)
+LOAN (1,1)
+LOAN (0,1)
+ARTIFACT (1,1)
+ARTIFACT (1,1)
+CURATOR (1,1)
+ARTIFACT (1,N)
+OWNERSHIP_SHARE (1,1)
+ARTIFACT (0,N)
+ARTIFACT_DESCRIPTION (1,1)
+EXHIBITION (0,N)
+EXHIBITION (1,1)
+LOAN_OBJECT (0,N)
+DISPLAY_ASSIGNMENT (1,1)
+CUSTODY_PERIOD (1,1)
+CUSTODY_PERIOD (1,1)
+CUSTODY_PERIOD (1,1)
+CUSTODY_PERIOD (1,N)
+CONDITION_REPORT (1,1)
+CONDITION_REPORT (1,1)
+CONDITION_REPORT (1,1)
+CONDITION_REPORT (1,N)
+Second side (min,max)
+LENDER (0,N)
+LOAN_OBJECT (1,1)
+ARTIFACT (0,N)
+CONTACT_PARTY (0,N)
+EMPLOYEE (0,N)
+LENDER (0,N)
+COLLECTION_UNIT (0,N)
+COLLECTION_UNIT (0,N)
+OWNERSHIP_SHARE (1,1)
+CONTACT_PARTY (0,N)
+ARTIFACT_DESCRIPTION (1,1)
+DESCRIPTION_SOURCE (0,N)
+DISPLAY_SLOT (1,1)
+CURATOR (0,N)
+DISPLAY_ASSIGNMENT (1,1)
+DISPLAY_SLOT (0,N)
+LOAN_OBJECT (0,N)
+LOCATION (0,N)
+REGISTRAR (0,N)
+CONDITION_REPORT (0,1)
+ARTIFACT (0,N)
+CONDITION_GRADE (0,N)
+EMPLOYEE (0,N)
+EVIDENCE_ITEM (1,1)
+Entity and attribute catalog (reconciled with the diagrams)
+PK = primary key, FK = foreign key, U = unique. This is the relational mapping of Figures 1 to 5.
+Entity
+CONTACT_PARTY
+CONTACT_PHONE
+PERSON
+Key
+PK contact_id
+PK (contact_id FK, phone_no)
+PK person_id; U contact_id FK (optional) given_name, middle_name, family_name, suffix
+Other attributes
+contact_kind
+phone_type, priority
+5
+Entity
+ORGANIZATION
+LENDER
+EMPLOYEE
+CURATOR
+REGISTRAR
+LOAN
+Key
+PK org_id; U contact_id FK (optional)
+PK person_id FK; U lender_no
+PK person_id FK; U staff_no
+PK person_id FK
+PK person_id FK
+PK loan_id; U loan_ref
+LOAN_OBJECT (weak)
+Other attributes
+legal_name
+lender_since, preferred_channel
+role_code, hired_on
+unit_id FK, specialism
+certification_no
+lender_id FK, notify_contact_id FK, approved_by FK
+(optional), start_date, end_date, status
+artifact_id FK, agreed_value, currency, valued_on
+ARTIFACT
+PK (loan_id FK, line_no); U (loan_id,
+artifact_id)
+PK artifact_id; U accession_no
+current_lender_id FK, unit_id FK, reference_value,
+reference_currency
+description, recorded_on
+ARTIFACT_DESCRIPTION
+(weak)
+DESCRIPTION_SOURCE
+OWNERSHIP_SHARE (weak)
+COLLECTION_UNIT
+EXHIBITION
+DISPLAY_SLOT (weak)
+DISPLAY_ASSIGNMENT
+PK (artifact_id FK, source_code FK,
+version_no)
+PK source_code
+PK (artifact_id FK, share_seq)
+PK unit_id
+PK exhibition_id
+PK (exhibition_id FK, slot_no)
+PK assignment_id
+LOCATION
+CUSTODY_PERIOD
+CONDITION_GRADE
+CONDITION_REPORT
+EVIDENCE_ITEM (weak)
+PK location_id
+PK custody_id
+PK grade_code
+PK report_id
+PK (report_id FK, item_no)
+source_name
+contact_id FK, share_pct, valid_from, valid_to, deed_ref
+unit_name, collection_type
+title, opens_on, closes_on, curator_id FK
+gallery_room
+(loan_id, line_no) FK, (exhibition_id, slot_no) FK,
+from_date, to_date
+room_name, climate_class
+(loan_id, line_no) FK, artifact_id FK, location_id FK,
+received_by FK, start_ts, end_ts
+label, severity_rank, needs_conservation
+artifact_id FK, custody_id FK (optional), inspector_id FK,
+inspector_role, grade_code FK, report_type, inspected_at,
+remarks
+file_uri, sha256, media_type, captured_at
+Note on location. One custody period has one location. A move within the museum closes the period and opens
+another, with a new receipt check.
+6
+Task 5: EER Figure 4: person hierarchy and notification union
+contact_id
+CONTACT_PARTY
+phone {type, priority}
+given_name
+person_id
+U
+ORGANIZATION
+U = union category (partial)
+middle_name
+name
+PERSON
+org_id
+legal_name
+family_name
+overlapping (o), partial
+suffix
+full_name
+o
+hired_on
+staff_no
+LENDER
+EMPLOYEE
+role_code
+d attribute-defined on role_code: disjoint (d), partial
+lender_since
+preferred_channel
+certification_no
+specialism
+CURATOR
+REGISTRAR
+The arc on a line is the subset symbol. PERSON and ORGANIZATION are unlike superclasses of CONTACT_PARTY. Phone is multivalued and belongs to the contact party.
+7
+Task 5: EER Figure 5: aggregation of the loan object
+AGGREGATION "loan object" (relational table LOAN_OBJECT)
+agreed_value currency line_no
+LOAN
+M
+CONTAINS N
+ARTIFACT
+M
+1
+from_date
+SCHEDULED_IN
+HELD_UNDER
+to_date
+N
+N
+DISPLAY_SLOT
+CUSTODY_PERIOD
+Placement and custody apply to "this artifact on this loan", not to the artifact or the loan alone. The relationship is therefore treated as a higher-level entity. SCHEDULED_IN maps to DISPLAY_ASSIGNMENT, and
+CONTAINS maps to LOAN_OBJECT.
+8
+Task 5: Justification of EER constraints
+Generalisation and specialisation constraints
+Hierarchy
+PERSON to LENDER, EMPLOYEE Overlapping Partial
+Overlap Completeness Reason
+EMPLOYEE to CURATOR,
+REGISTRAR
+Disjoint Partial
+A curator may also be a lender. Some people are only
+co-owners or notification contacts.
+One current role per employee. Technicians and security staff
+are neither.
+Role overlap therefore exists between employment and lending, not between curator and registrar. Disjointness is a
+design assumption; if one person could hold both jobs at once, role_code would be replaced by a membership table and
+the circle would become "o".
+The role discriminator
+• role_code is CUR, REG or OTH. CUR requires a CURATOR row and forbids a REGISTRAR row; REG is the reverse;
+OTH allows neither. A composite foreign key on (person_id, role_code), with a fixed role_code in each subtype table,
+enforces the prohibition. A deferred check or a transaction enforces that the required row exists.
+• Only a REGISTRAR can receive an object into custody, because received_by references REGISTRAR. Any
+employee may inspect, and inspector_role preserves the role held at the time.
+• A role change must not erase history. If past custody rows reference a REGISTRAR, keep that row with an end date,
+and apply the discriminator rule to current memberships only.
+A curator lending a personal collection
+The curator is one PERSON with rows in EMPLOYEE, CURATOR and LENDER. No duplicate name or phone record is
+needed. Ownership is recorded in OWNERSHIP_SHARE through the person's contact_id, and the loan references the
+same person_id as lender. To control the conflict of interest, that person must not approve the loan, receive the object or
+inspect it. The rule also applies to co-owners.
+Union category for notifications
+LOAN.notify_contact_id references CONTACT_PARTY, so a damage found during a custody period can be reported to
+a person or an organisation through one path: condition report, custody period, loan object, loan, contact party, phone.
+Each contact party must correspond to exactly one PERSON or ORGANIZATION according to contact_kind. The
+category is partial because not every person or organisation is a contact.
+Subtype design compared with one wide record
+Criterion
+Null values
+Overlapping roles
+Integrity
+Change
+Queries
+Recommendation
+Subtype design
+Attributes appear only where they apply
+One person, several subtype rows
+Foreign keys can require a registrar
+New role means a new table
+Need joins
+Preferred
+One wide record
+Many empty curator, registrar and lender fields
+Flags, or duplicate rows for the same person
+Every reference needs an extra role check
+Table grows with unrelated columns
+Simpler single-table reads
+Acceptable only as a read-only view
+9
+Task 6: Weak entities and complex attributes
+Owners, local keys and identifying links
+Weak entity
+DISPLAY_SLOT
+LOAN_OBJECT
+OWNERSHIP_SHARE
+EVIDENCE_ITEM
+ARTIFACT_DESCRIPTION
+Identifying owner
+EXHIBITION
+LOAN
+ARTIFACT
+CONDITION_REPORT
+ARTIFACT
+Local key
+slot_no
+line_no
+share_seq
+item_no
+source_code, version_no artifact_id, source_code, version_no
+Full key
+exhibition_id, slot_no
+loan_id, line_no
+artifact_id, share_seq
+report_id, item_no
+Slot 3 of exhibition E1 and slot 3 of exhibition E2 are different slots. An identifying link supplies part of the child's
+primary key, is compulsory for the child and should not be moved to another owner. An ordinary foreign key, such as
+LOAN_OBJECT.artifact_id or CUSTODY_PERIOD.location_id, records an association but does not give the row its
+identity. ARTIFACT_DESCRIPTION also carries source_code in its local key because each source numbers its own
+versions.
+Artifact value and loan-line valuation
+ARTIFACT.reference_value is the current catalogue estimate and may be revised. LOAN_OBJECT.agreed_value, with
+currency and valued_on, is the figure accepted for one loan. Revaluing an artifact must not change the value on an
+existing or past loan.
+Multivalued telephone numbers
+Store one number per row, never a comma-separated list.
+contact_id
+C10
+C10
+C22
+phone_no (illustrative)
++91 00000 00001
++91 00000 00002
++91 00000 00003
+phone_type
+mobile
+office
+emergency
+priority
+1
+2
+1
+If damage is recorded during a custody period, the loan's notification contact is found and its numbers are tried in priority
+order. Each number can be updated or indexed on its own. (contact_id, priority) should be unique.
+Composite name and derived values
+Name is composite: given_name, middle_name, family_name and suffix, with the middle name and suffix optional.
+full_name is derived. A person with a single name may leave family_name empty. The following are computed in views
+rather than stored:
+Derived value
+days_to_expiry
+custody_days
+overdue_custody
+latest_condition
+condition_change
+more damage
+reports_per_custody
+loan_total_value
+Rule
+loan end_date minus current date
+date of end_ts, or today if still open, minus date of start_ts
+loan end_date has passed and the custody period is still open
+grade of the report with the latest inspected_at for the artifact
+severity_rank at return minus severity_rank at receipt; positive means worse if higher ranks mean
+count of reports for each custody_id
+sum of agreed_value per loan and currency
+Which coded concepts need entity identity?
+Concept
+Condition grade
+Custody location
+Treatment
+Entity
+Entity
+Reason
+Has a label, rank and conservation rule; reports refer to it
+Has climate data; custody periods refer to it
+10
+Concept
+Description source
+Collection unit
+Loan status, report type
+Phone type, media type, currency
+Employee role_code
+Treatment
+Entity
+Entity
+Constrained domain
+Constrained domain
+Constrained domain
+Reason
+Named source with its own descriptions
+Curators and artifacts are related to it
+A code with no further data or relationships
+Standard code is sufficient
+Discriminator; role-specific data lives in subtypes
+A domain code should become an entity if it later gains its own attributes or relationships, for example if each report type
+required a different checklist.
+Rules the diagrams cannot express
+• Ownership totals of 100%, non-overlapping custody and slot periods, display dates within loan dates, and
+conflict-of-interest rules need constraints, triggers or transactional procedures.
+• A report linked to a custody period must name the same artifact as that period. Enforce this with a foreign key on
+(custody_id, artifact_id), and check that the custody artifact matches its loan object.
+11
