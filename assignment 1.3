@@ -1,0 +1,235 @@
+DBMS Assignment 1.1 – Courier Handover Completion Page 1
+DATABASE MANAGEMENT SYSTEMS
+ASSIGNMENT 1.1 – CO2 | Relational Design and Validation for Courier Handover Completion
+Name: ___________Harwesh_________________ Register No.: ___1911260127_________________
+Submission Date: ___________29/12/2026________ Total Marks: 7
+Case: SwiftSpan Parcels – Courier Handover Completion
+Introduction
+The relation records one courier handover observation for a sender, a service and a dispatch wave. The logical
+observation key is (SenderID, ServiceID, DispatchWave). The design must represent sender facts, service catalogue
+facts, coordinator assignments, observations and the fixed completion policy without unnecessary repetition.
+The 14 attributes are: SenderID, SenderName, RouteGroup, ServiceID, ServiceCode, ServiceName, VolumeWeight,
+CoordinatorID, CoordinatorName, Hub, DispatchWave, Completion, ServiceBand and RouteFactor.
+TASK 1 – Design Alternative Relational Schemas (5 Marks)
+1.1 Design A: Flat relation (repeated-data baseline)
+Relation: SWIFTSPAN_FLAT(SenderID, SenderName, RouteGroup, ServiceID, ServiceCode, ServiceName,
+VolumeWeight, CoordinatorID, CoordinatorName, Hub, DispatchWave, Completion, ServiceBand, RouteFactor)
+Primary key: (SenderID, ServiceID, DispatchWave). Under the stated rules, this is the only candidate key of the flat
+observation relation. ServiceCode is unique for a service catalogue object, but it is not a key for the flat relation
+because the same service appears for many senders and waves.
+Alternate identifier: ServiceCode is the alternate candidate key of the conceptual SERVICE catalogue entity. In the
+flat relation it is not a candidate key; its uniqueness applies to service objects, not observations.
+References: There are no separately enforced foreign keys in this single-table baseline. The sender, service and
+assignment identifiers are represented as ordinary attributes.
+SWIFTSPAN_FLAT
+ PK (SenderID, ServiceID, DispatchWave)
+ SenderID -> SenderName, RouteGroup
+ ServiceID -> ServiceCode, ServiceName, VolumeWeight
+ (SenderID, ServiceID) -> CoordinatorID
+ CoordinatorID -> CoordinatorName, Hub
+ (SenderID, ServiceID, DispatchWave) -> Completion
+ Completion -> ServiceBand -> RouteFactor
+Why test it: It is the simplest baseline and may provide fast, direct reads because all observation details are in one
+row. However, sender and service descriptions repeat across observations; coordinator details repeat across dispatch
+waves; and policy results repeat for every observation. Corrections can therefore require many row updates and can
+create inconsistent values.
+1.2 Design B: Partial decomposition (identity/catalog separated; operator and policy facts
+remain redundant)
+This design separates sender identity and service descriptions, and introduces an assignment relation. It deliberately
+leaves coordinator name and hub in the assignment relation, and leaves the completion-to-band and band-to-factor
+consequences in each observation.
+SENDER(
+ SenderID PK,
+ SenderName, RouteGroup
+)
+SERVICE(
+ ServiceID PK,
+ ServiceCode UNIQUE,
+ ServiceName, VolumeWeight
+)
+DBMS Assignment 1.1 – Courier Handover Completion Page 2
+ASSIGNMENT_PARTIAL(
+ SenderID FK -> SENDER(SenderID),
+ ServiceID FK -> SERVICE(ServiceID),
+ CoordinatorID, CoordinatorName, Hub,
+ PK (SenderID, ServiceID)
+)
+OBSERVATION_PARTIAL(
+ SenderID, ServiceID, DispatchWave,
+ Completion, ServiceBand, RouteFactor,
+ PK (SenderID, ServiceID, DispatchWave),
+ FK (SenderID, ServiceID) -> ASSIGNMENT_PARTIAL
+)
+Keys and references: SENDER has candidate key SenderID. SERVICE has candidate keys ServiceID and
+ServiceCode; ServiceID is the primary key and ServiceCode is an alternate unique key. ASSIGNMENT_PARTIAL has
+primary/candidate key (SenderID, ServiceID), with foreign keys to SENDER and SERVICE.
+OBSERVATION_PARTIAL has primary/candidate key (SenderID, ServiceID, DispatchWave), with a composite foreign
+key to ASSIGNMENT_PARTIAL.
+Remaining redundancy: CoordinatorID determines CoordinatorName and Hub, but those details are stored in
+ASSIGNMENT_PARTIAL rather than in a separate COORDINATOR table. If one coordinator is assigned to several
+sender/service pairs, the coordinator's name and hub are repeated across those assignment rows. In
+OBSERVATION_PARTIAL, Completion determines ServiceBand and ServiceBand determines RouteFactor, so policy
+consequences are repeated for each observation with the same values.
+Why test it: It removes the largest sender and service catalogue repetitions while retaining a compact join path for
+sender tracking. It is a useful middle point for measuring read performance against correction cost. It is not fully
+normalized because coordinator facts and policy consequences can still be repeated.
+1.3 Design C: BCNF decomposition
+The following relations place each determinant and its dependent facts together. Each non-trivial determinant is a
+candidate key of its relation, satisfying BCNF under the declared functional dependencies.
+SENDER(
+ SenderID PK,
+ SenderName, RouteGroup
+)
+SERVICE(
+ ServiceID PK,
+ ServiceCode UNIQUE,
+ ServiceName, VolumeWeight
+)
+COORDINATOR(
+ CoordinatorID PK,
+ CoordinatorName, Hub
+)
+ASSIGNMENT(
+ SenderID FK -> SENDER(SenderID),
+ ServiceID FK -> SERVICE(ServiceID),
+ CoordinatorID FK -> COORDINATOR(CoordinatorID),
+ PK (SenderID, ServiceID)
+)
+OBSERVATION(
+ SenderID, ServiceID, DispatchWave,
+ Completion,
+ PK (SenderID, ServiceID, DispatchWave),
+ FK (SenderID, ServiceID) -> ASSIGNMENT
+)
+COMPLETION_POLICY(
+ Completion PK,
+ ServiceBand,
+ FK ServiceBand -> ROUTE_POLICY(ServiceBand)
+)
+ROUTE_POLICY(
+ ServiceBand PK,
+DBMS Assignment 1.1 – Courier Handover Completion Page 3
+ RouteFactor
+)
+Keys and references: SENDER: SenderID. SERVICE: ServiceID (primary) and ServiceCode (alternate candidate
+key). COORDINATOR: CoordinatorID. ASSIGNMENT: (SenderID, ServiceID). OBSERVATION: (SenderID, ServiceID,
+DispatchWave). COMPLETION_POLICY: Completion. ROUTE_POLICY: ServiceBand. The foreign keys are shown in
+the schema above. Completion is restricted to integer values from 0 through 100.
+Policy representation: COMPLETION_POLICY stores the fixed mapping Completion → ServiceBand, and
+ROUTE_POLICY stores ServiceBand → RouteFactor. OBSERVATION stores only Completion. This prevents
+ServiceBand and RouteFactor from being copied into every observation.
+Why test it: This design minimizes update anomalies and keeps sender, service, coordinator and policy facts in their
+own relations. It is the strongest integrity-oriented design. Its cost is that sender tracking queries need joins across
+SENDER, ASSIGNMENT, OBSERVATION and possibly SERVICE or policy relations.
+1.4 Determinant-based schema diagrams
+Design A – flat baseline
+SENDERID ■■■■■■■■■■■■■■■> SenderName, RouteGroup
+SERVICEID ■■■■■■■■■■■■■■> ServiceCode, ServiceName, VolumeWeight
+(SenderID, ServiceID) ■■> CoordinatorID ■■> CoordinatorName, Hub
+(SenderID, ServiceID, DispatchWave) ■■■■■■> Completion
+Completion ■■■■■■■■■■■■■> ServiceBand ■■■■■> RouteFactor
+All attributes are stored together in SWIFTSPAN_FLAT.
+Design B – partial decomposition
+SENDER(SenderID PK) SERVICE(ServiceID PK, ServiceCode UNIQUE)
+ | |
+ +----------+ +--------------------+
+ v v
+ ASSIGNMENT_PARTIAL
+ PK(SenderID, ServiceID)
+ CoordinatorID, CoordinatorName, Hub
+ |
+ | composite FK
+ v
+ OBSERVATION_PARTIAL
+ PK(SenderID, ServiceID, DispatchWave)
+ Completion, ServiceBand, RouteFactor
+Coordinator details remain with assignments; policy consequences remain with observations.
+Design C – BCNF decomposition
+SENDER(SenderID PK) SERVICE(ServiceID PK, ServiceCode UNIQUE)
+ | |
+ +---------------+------------------+
+ v
+ ASSIGNMENT <------ COORDINATOR(CoordinatorID PK)
+ PK(SenderID, ServiceID)
+ |
+ v
+ OBSERVATION
+ PK(SenderID, ServiceID, DispatchWave)
+ Completion
+ |
+ v
+ COMPLETION_POLICY(Completion PK, ServiceBand)
+ |
+ v
+ ROUTE_POLICY(ServiceBand PK, RouteFactor)
+1.5 Workload-based decision
+The stated workload has 55,000 sender tracking look-ups per hour and reconciled handover corrections every six
+hours. This means reads are frequent, while corrections are periodic but potentially affect many repeated rows. The
+three observation populations are 10,000, 100,000 and 600,000; each actor has five required catalogue items
+observed in four periods, giving 500, 5,000 and 30,000 actors respectively.
+DBMS Assignment 1.1 – Courier Handover Completion Page 4
+Recommendation: retain the BCNF design as the authoritative normalized model, but modify the read path
+rather than returning to a fully duplicated flat table. Index the sender key and the observation/assignment join
+keys; use a parameterized sender-tracking view (or a carefully maintained read-optimized view/materialized view if the
+DBMS supports it) for the frequent look-ups. Keep corrections transactional against the normalized base tables, and
+refresh or maintain any materialized read structure after each six-hour reconciliation.
+This decision balances the read-heavy workload with update correctness. A flat table could reduce joins but would
+magnify correction work and inconsistency risk. The partial design is a useful benchmark, but its remaining coordinator
+and policy duplication still creates update anomalies. The BCNF design centralizes each fact; indexes and a read view
+can address the frequent lookup requirement without making duplicated data the system of record.
+Validation tests: benchmark the three designs at all three observation sizes using the same 55,000-look-up/hour
+pattern and six-hour correction batch. Measure lookup latency/throughput, correction duration, rows touched, storage,
+join cost, and consistency after corrections. Test boundary Completion values (0 and 100), all policy bands, unique
+ServiceCode enforcement, and rejection of assignments or observations with missing parent keys. No benchmark
+result is assumed here; the decision should be confirmed with measured results.
+TASK 2 – Identify the Functional Dependencies (2 Marks)
+2.1 Accepted functional dependencies and business justifications
+Functional dependency Business-rule justification
+SenderID → SenderName, RouteGroup A sender identifier identifies one sender record and its name and route group.
+ServiceID → ServiceCode, ServiceName,
+VolumeWeight
+A service identifier identifies one catalogue object and its descriptive facts.
+ServiceCode → ServiceID ServiceCode is explicitly unique and identifies one service catalogue object.
+(SenderID, ServiceID) → CoordinatorID A coordinator is assigned to a sender/service pair across dispatch waves.
+CoordinatorID → CoordinatorName, Hub A coordinator identifier identifies one coordinator and their hub.
+(SenderID, ServiceID, DispatchWave) → Completion The full observation key identifies one observation and its integer completion
+value.
+Completion → ServiceBand The fixed fictional policy maps each completion value to one service band.
+ServiceBand → RouteFactor The fixed fictional policy assigns one route factor to each service band.
+2.2 Full, partial and transitive dependencies relative to the observation
+key
+Let K = {SenderID, ServiceID, DispatchWave}. The classification is:
+• Full dependency: K → Completion is full because none of the proper subsets of K is stated to determine
+Completion. SenderID, ServiceID and DispatchWave together identify the observation.
+• Partial dependencies: SenderID → SenderName, RouteGroup; ServiceID → ServiceCode, ServiceName,
+VolumeWeight; and (SenderID, ServiceID) → CoordinatorID. Each determinant is a proper subset of K, so these facts
+depend on only part of the composite observation key.
+• Transitive dependencies: K → Completion → ServiceBand → RouteFactor. Therefore ServiceBand and
+RouteFactor are transitively determined by K through Completion. Also, K determines sender and service descriptions
+through SenderID and ServiceID, and coordinator details through (SenderID, ServiceID) → CoordinatorID →
+(CoordinatorName, Hub).
+The direct dependencies above are the minimal business-rule statements. Their transitive consequences follow by the
+transitivity rule of functional dependencies. For example, K → CoordinatorID follows because K contains SenderID and
+ServiceID, and CoordinatorID then determines CoordinatorName and Hub.
+2.3 Apparent dependencies that must be rejected
+DBMS Assignment 1.1 – Courier Handover Completion Page 5
+• SenderID → DispatchWave: rejected. A sender can have observations in multiple dispatch waves.
+• RouteGroup → SenderID or SenderName: rejected. RouteGroup cohorts may appear in generated sample data,
+but the stated rule is SenderID → RouteGroup, not the reverse.
+• ServiceID → CoordinatorID: rejected. Coordinator assignment is determined by the sender/service pair, not by
+ServiceID alone.
+• Completion → RouteFactor: it is derivable through Completion → ServiceBand → RouteFactor, but the explicit
+policy is better represented by the two stated dependencies. It does not justify storing RouteFactor in every
+observation.
+• DispatchWave → Completion: rejected. A wave contains many sender/service observations; the full triple is the
+declared observation determinant.
+A dependency must hold in every valid database state because of a stated business rule. A pattern seen only in
+generated rows, one cohort, or one observed wave is not a functional dependency unless the business rules
+guarantee it universally.
+Conclusion
+The flat design is a useful repeated-data baseline, and the partial design removes sender and service catalogue
+repetition while retaining selected redundancies. The BCNF decomposition is the recommended authoritative design
+because it separates sender identity, service catalogue facts, coordinator assignments, observations and fixed policy
+mappings. For the read-heavy promotion workload, retain BCNF and optimize sender tracking with indexes and a
+read-oriented view, while keeping corrections on normalized base tables.
+End of Assignment
