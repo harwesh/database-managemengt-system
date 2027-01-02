@@ -1,0 +1,851 @@
+Courier Handover Completion: SwiftSpan Parcels (Tasks 3
+and 4)
+Notation and assumptions
+Short
+SID
+SName
+RG
+VID
+Code
+VName
+VW
+Attribute
+SenderID
+SenderName
+RouteGroup
+ServiceID
+ServiceCode
+ServiceName
+VolumeWeight
+Short
+Wave
+CID
+CName
+Hub
+Comp
+Band
+RF
+Attribute
+DispatchWave
+CoordinatorID
+CoordinatorName
+Hub
+Completion
+ServiceBand
+RouteFactor
+The assignment states the dependencies in words. The augmented dependency and the data policy are not given in full,
+so these are assumed: (a) the augmented set contains {VID, VW} → VName and the redundant {SID, VID} → CName;
+(b) the three designs are flat, partial (2NF) and fully normalized (BCNF); (c) the five catalog items are the same for every
+sender; (d) 50 coordinators; (e) bands Low 0-49 (factor 1.50), Medium 50-79 (1.20), High 80-100 (1.00). All data is
+synthetic, generated with seed 4211. Replace these if your course material defines them differently.
+Task 3: Closures, keys and minimal cover
+Original set F
+No.
+f1
+f2
+f3
+f4
+f5
+f6
+f7
+f8
+Dependency
+{SID} → {SName, RG}
+{VID} → {Code, VName, VW}
+{Code} → {VID}
+{SID, VID} → {CID}
+{CID} → {CName, Hub}
+{SID, VID, Wave} → {Comp}
+{Comp} → {Band}
+{Band} → {RF}
+Closure of {SID, VID, Wave}
+Step Dependency applied
+0
+1
+2
+3
+4
+5
+6
+7
+Reflexivity
+f1: {SID} → {SName, RG}
+f2: {VID} → {Code, VName, VW}
+f4: {SID, VID} → {CID}
+f5: {CID} → {CName, Hub}
+f6: {SID, VID, Wave} → {Comp}
+f7: {Comp} → {Band}
+f8: {Band} → {RF}
+Added
+-
+{SName, RG}
+{Code, VName, VW} {SID, SName, RG, VID, Code, VName, VW, Wave}
+{CID}
+{CName, Hub}
+Hub}
+{Comp}
+Hub, Comp}
+{Band}
+Hub, Comp, Band}
+{RF}
+Hub, Comp, Band, RF}
+The closure contains all 14 attributes, so the set is a superkey.
+Closure of {SID, Code, Wave}
+Closure so far
+{SID, VID, Wave}
+{SID, SName, RG, VID, Wave}
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID}
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName,
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName,
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName,
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName,
+1
+Step Dependency applied
+0
+1
+2
+3
+4
+5
+6
+Reflexivity
+f1: {SID} → {SName, RG}
+f3: {Code} → {VID}
+f4: {SID, VID} → {CID}
+f5: {CID} → {CName, Hub}
+f6: {SID, VID, Wave} → {Comp}
+f7: {Comp} → {Band}
+Added
+-
+{SName, RG}
+{VID}
+{CID}
+{CName, Hub}
+{Comp}
+{Band}
+7
+8
+f8: {Band} → {RF}
+f2: {VID} → {Code, VName, VW}
+{RF}
+{VName, VW}
+Closure so far
+{SID, Code, Wave}
+{SID, SName, RG, Code, Wave}
+{SID, SName, RG, VID, Code, Wave}
+{SID, SName, RG, VID, Code, Wave, CID}
+{SID, SName, RG, VID, Code, Wave, CID, CName, Hub}
+{SID, SName, RG, VID, Code, Wave, CID, CName, Hub, Comp}
+{SID, SName, RG, VID, Code, Wave, CID, CName, Hub, Comp,
+Band}
+{SID, SName, RG, VID, Code, Wave, CID, CName, Hub, Comp,
+Band, RF}
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName,
+Hub, Comp, Band, RF}
+The closure contains all 14 attributes, so the set is a superkey.
+Armstrong proof 1: scope determines coordinator name
+Step Result
+1
+2
+3
+4
+5
+{SID, VID} → CID
+CID → {CName, Hub}
+{CName, Hub} → CName
+CID → CName
+{SID, VID} → CName
+Rule
+given (f4)
+given (f5)
+reflexivity
+transitivity on 2, 3
+transitivity on 1, 4
+Armstrong proof 2: the alternate code identifies the observation
+Step Result
+1
+2
+3
+4
+Code → VID
+{SID, Code, Wave} → {SID, VID, Wave}
+{SID, VID, Wave} → Comp
+{SID, Code, Wave} → Comp
+Rule
+given (f3)
+augmentation of 1 with {SID, Wave}
+given (f6)
+transitivity on 2, 3
+Since {SID, VID, Wave} determines every attribute (closure above), transitivity from step 2 shows that {SID, Code,
+Wave} also identifies the whole observation.
+All candidate keys
+SID and Wave never appear on a right-hand side, so every key must contain both. Their closure is {SID, SName, RG,
+Wave}, which is not everything. VID can be obtained only from Code (f3), and Code can stand in for it through f2 and f3.
+Adding VID or Code therefore gives a key, and no other attribute leads to VID. The candidate keys are exactly {SID,
+VID, Wave} and {SID, Code, Wave}. An exhaustive check of all attribute subsets by program returns the same two.
+Why every proper subset fails
+Subset
+{SID}
+{VID}
+{Wave}
+{SID, VID}
+{SID, Wave}
+{VID, Wave}
+{Code}
+{SID, Code}
+Closure
+{SID, SName, RG}
+{VID, Code, VName, VW}
+{Wave}
+{SID, SName, RG, VID, Code, VName, VW, CID, CName, Hub}
+{SID, SName, RG, Wave}
+{VID, Code, VName, VW, Wave}
+{VID, Code, VName, VW}
+{SID, SName, RG, VID, Code, VName, VW, CID, CName, Hub}
+Missing, for example
+{VID, Code}
+{SID, SName}
+{SID, SName}
+{Wave, Comp}
+{VID, Code}
+{SID, SName}
+{SID, SName}
+{Wave, Comp}
+2
+Subset
+{Code, Wave}
+Closure
+{VID, Code, VName, VW, Wave}
+Missing, for example
+{SID, SName}
+The empty set determines nothing. Every proper subset misses at least one attribute, so both keys are minimal.
+Prime and non-prime attributes
+Prime: SID, VID, Code, Wave. Non-prime: SName, RG, VName, VW, CID, CName, Hub, Comp, Band, RF.
+Augmented set G and its reduction
+No.
+g1
+g2
+g3
+g4
+g5
+g6
+g7
+g8
+g9
+g10
+Dependency in G
+{SID} → {SName, RG}
+{VID} → {Code, VW}
+{VID, VW} → {VName}
+{Code} → {VID}
+{SID, VID} → {CID}
+{CID} → {CName, Hub}
+{SID, VID, Wave} → {Comp}
+{Comp} → {Band}
+{Band} → {RF}
+{SID, VID} → {CName}
+Extraneous VW. To test VW in {VID, VW} → VName, compute the closure of VID under G: g2 adds Code and VW, then
+g3 adds VName. The closure is {VID, Code, VName, VW}. VName is in it, so VW is extraneous and g3 becomes VID →
+VName.
+Redundant scope-to-name. Remove {SID, VID} → CName (g10) and compute the closure of {SID, VID} under the rest:
+{SID, SName, RG, VID, Code, VName, VW, CID, CName, Hub}. CName is still reached through CID, so g10 is
+redundant.
+Minimal cover Fc, with a redundancy test for each dependency
+No. Dependency
+c1 {SID} → {SName}
+c2 {SID} → {RG}
+c3 {VID} → {Code}
+c4 {VID} → {VName}
+c5 {VID} → {VW}
+c6 {Code} → {VID}
+c7 {SID, VID} → {CID}
+c8 {CID} → {CName}
+c9 {CID} → {Hub}
+c10 {SID, VID, Wave} → {Comp}
+c11 {Comp} → {Band}
+c12 {Band} → {RF}
+Closure of left side without it
+{SID, RG}
+{SID, SName}
+{VID, VName, VW}
+{VID, Code, VW}
+{VID, Code, VName}
+{Code}
+{SID, SName, RG, VID, Code, VName, VW}
+{CID, Hub}
+{CID, CName}
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName, Hub} No, keep
+{Comp}
+{Band}
+Right side reached?
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+No, keep
+Left sides with more than one attribute: for {SID, VID} → CID, SID alone gives {SID, SName, RG} and VID alone gives
+{VID, Code, VName, VW}; neither has CID. For {SID, VID, Wave} → Comp, the pairs give {SID, VID}: {SID, SName, RG,
+VID, Code, VName, VW, CID, CName, Hub}; {SID, Wave}: {SID, SName, RG, Wave}; {VID, Wave}: {VID, Code,
+VName, VW, Wave}. None has Comp. Each right side is a single attribute, so Fc is minimal. A minimal cover is not
+unique: for example, Code → VName could replace VID → VName.
+Equivalence of Fc and the original sets
+3
+Two sets are equivalent when each dependency of one follows from the other (checked by attribute closure).
+Fc implies F (and G)
+Dependency of F or G
+{SID} → {SName, RG}
+{VID} → {Code, VName, VW}
+{Code} → {VID}
+{SID, VID} → {CID}
+{CID} → {CName, Hub}
+{SID, VID, Wave} → {Comp}
+{Comp} → {Band}
+{Band} → {RF}
+{VID} → {Code, VW}
+{VID, VW} → {VName}
+{SID, VID} → {CName}
+F implies Fc
+Closure of its left side under Fc
+{SID, SName, RG}
+{VID, Code, VName, VW}
+{VID, Code, VName, VW}
+{SID, SName, RG, VID, Code, VName, VW, CID, CName, Hub}
+{CID, CName, Hub}
+{SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName, Hub, Comp,
+Band, RF}
+{Comp, Band, RF}
+{Band, RF}
+{VID, Code, VName, VW}
+{VID, Code, VName, VW}
+{SID, SName, RG, VID, Code, VName, VW, CID, CName, Hub}
+Implied
+Yes
+Yes
+Yes
+Yes
+Yes
+Yes
+Yes
+Yes
+Yes
+Yes
+Yes
+Dependency of Fc
+{SID} → {SName}
+{SID} → {RG}
+{VID} → {Code}
+{VID} → {VName}
+{VID} → {VW}
+{Code} → {VID}
+{SID, VID} → {CID}
+{CID} → {CName}
+{CID} → {Hub}
+{SID, VID, Wave} → {Comp}
+{Comp} → {Band}
+{Band} → {RF}
+How it follows from F
+Decomposition of f1
+Decomposition of f1
+Decomposition of f2
+Decomposition of f2
+Decomposition of f2
+Decomposition of f3
+Decomposition of f4
+Decomposition of f5
+Decomposition of f5
+Decomposition of f6
+Decomposition of f7
+Decomposition of f8
+G implies F: g2 and g3 give VID → VName through pseudotransitivity (VID → VW and {VID, VW} → VName), and F
+implies every member of G, since g3 follows from f2 by augmentation and g10 was proved above. So F, G and Fc are
+equivalent.
+Task 4: Insertion, deletion and update anomalies
+The three designs (underlined = primary key)
+Design
+D1 flat
+D2 partial (2NF)
+D3 BCNF
+Relations
+handover_flat(SID, SName, RG, VID, Code, VName, VW, Wave, CID, CName, Hub, Comp, Band, RF)
+sender(SID, SName, RG); service(VID, Code, VName, VW); assignment(SID, VID, CID, CName, Hub);
+observation(SID, VID, Wave, Comp, Band, RF)
+sender; service; coordinator(CID, CName, Hub); assignment(SID, VID, CID); band(Band, RF);
+completion_band(Comp, Band); observation(SID, VID, Wave, Comp)
+The D3 join was compared with D1 using EXCEPT in both directions at every size. Differing rows: [0, 0], [0, 0], [0, 0].
+The designs hold the same data.
+Real generated rows (D1, 10,000 observations, SID 1, VID 1)
+4
+SenderID
+1
+1
+1
+1
+SenderName
+Sender 00001 RG2
+Sender 00001 RG2
+Sender 00001 RG2
+Sender 00001 RG2
+RouteGroup ServiceID
+1
+1
+1
+1
+ServiceCode
+SV-001
+SV-001
+SV-001
+SV-001
+ServiceName
+Standard Parcel 1.00
+Standard Parcel 1.00
+Standard Parcel 1.00
+Standard Parcel 1.00
+VolumeWeight
+DispatchWave CoordinatorID CoordinatorNam
+e
+1
+2
+3
+4
+Hub Completion ServiceBand RouteFactor
+30
+30
+30
+30
+Asha Rao 030 Chennai
+Asha Rao 030 Chennai
+Asha Rao 030 Chennai
+Asha Rao 030 Chennai
+86
+23
+63
+58
+High
+Low
+Medium
+Medium
+1.00
+1.50
+1.20
+1.20
+The sender and service facts repeat on all four rows because SID → SName, RG and VID → Code, VName, VW hold
+for parts of the key. Coordinator facts repeat because {SID, VID} → CID and CID → CName, Hub.
+Insertion: a new service with no observation (orphan catalog fact)
+D1
+INSERT INTO handover_flat (ServiceID,ServiceCode,ServiceName,VolumeWeight) VALUES (6,'SV-006','Cold Chain',
+    2.00);
+ERROR 1364: Field 'SenderID' doesn't have a default value
+D2
+INSERT INTO service VALUES (6,'SV-006','Cold Chain','2.00');
+1 row(s) affected
+SELECT * FROM service WHERE ServiceID=6;
+ServiceID
+6
+ServiceCode
+SV-006
+D3
+INSERT INTO service VALUES (6,'SV-006','Cold Chain','2.00');
+1 row(s) affected
+SELECT * FROM service WHERE ServiceID=6;
+ServiceName
+Cold Chain
+VolumeWeight
+2.00
+ServiceID
+6
+ServiceCode
+SV-006
+ServiceName
+Cold Chain
+VolumeWeight
+2.00
+Cause in D1: VID → Code, VName, VW, but the row key also needs SID and Wave. D2 and D3 store the service alone.
+Insertion: a new coordinator with no assignment
+D1
+INSERT INTO handover_flat (CoordinatorID,CoordinatorName,Hub) VALUES (51,'Kiran Bose','Kochi');
+ERROR 1364: Field 'SenderID' doesn't have a default value
+D2
+INSERT INTO assignment (CoordinatorID,CoordinatorName,Hub) VALUES (51,'Kiran Bose','Kochi');
+ERROR 1364: Field 'SenderID' doesn't have a default value
+D3
+INSERT INTO coordinator VALUES (51,'Kiran Bose','Kochi');
+1 row(s) affected
+SELECT * FROM coordinator WHERE CoordinatorID=51;
+5
+CoordinatorID
+51
+CoordinatorName
+Kiran Bose
+Hub
+Kochi
+Cause in D2: CID → CName, Hub is stored inside assignment, keyed by {SID, VID}. D1 fails the same way. D3 gives
+the coordinator its own relation.
+Deletion: removing the final observation of a service (test service 6)
+D1
+INSERT INTO handover_flat VALUES (1,'Sender 00001','RG2',6,'SV-006','Cold Chain',2.00,1,1,'Vikram Iyer 001',
+    'Bengaluru',90,'High',1.00);
+1 row(s) affected
+DELETE FROM handover_flat WHERE SenderID=1 AND ServiceID=6 AND DispatchWave=1;
+1 row(s) affected
+SELECT ServiceID,ServiceCode,ServiceName FROM handover_flat WHERE ServiceID=6;
+Empty set (0 rows). Columns: ServiceID, ServiceCode, ServiceName.
+D2
+INSERT INTO service VALUES (6,'SV-006','Cold Chain','2.00');
+1 row(s) affected
+INSERT INTO assignment VALUES (1,6,1,'Vikram Iyer 001','Bengaluru');
+1 row(s) affected
+INSERT INTO observation VALUES (1,6,1,90,'High',1.00);
+1 row(s) affected
+DELETE FROM observation WHERE SenderID=1 AND ServiceID=6 AND DispatchWave=1;
+1 row(s) affected
+SELECT * FROM service WHERE ServiceID=6;
+ServiceID
+6
+ServiceCode
+SV-006
+D3
+INSERT INTO service VALUES (6,'SV-006','Cold Chain','2.00');
+1 row(s) affected
+INSERT INTO assignment VALUES (1,6,1);
+1 row(s) affected
+INSERT INTO observation VALUES (1,6,1,90);
+1 row(s) affected
+ServiceName
+Cold Chain
+VolumeWeight
+2.00
+DELETE FROM observation WHERE SenderID=1 AND ServiceID=6 AND DispatchWave=1;
+1 row(s) affected
+SELECT * FROM service WHERE ServiceID=6;
+ServiceID
+6
+ServiceCode
+SV-006
+ServiceName
+Cold Chain
+VolumeWeight
+2.00
+Cause: in D1 the only copy of the VID facts is on the observation row. In D2 and D3 it is in service.
+Deletion: removing all observations in the High band
+D1
+DELETE FROM handover_flat WHERE ServiceBand='High';
+6
+2141 row(s) affected
+SELECT DISTINCT ServiceBand,RouteFactor FROM handover_flat WHERE ServiceBand='High';
+Empty set (0 rows). Columns: ServiceBand, RouteFactor.
+D2
+DELETE FROM observation WHERE ServiceBand='High';
+2141 row(s) affected
+SELECT DISTINCT ServiceBand,RouteFactor FROM observation WHERE ServiceBand='High';
+Empty set (0 rows). Columns: ServiceBand, RouteFactor.
+D3
+DELETE FROM observation WHERE Completion>=80;
+2141 row(s) affected
+SELECT * FROM band WHERE ServiceBand='High';
+ServiceBand
+High
+RouteFactor
+1.00
+Cause in D2: Band → RF is held only in observation, so the policy "High has factor 1.00" disappears. D1 fails the same
+way. D3 keeps it in band.
+Update: ServiceName changed on one copy
+D1
+UPDATE handover_flat SET ServiceName='Economy Parcel' WHERE SenderID=1 AND ServiceID=1 AND DispatchWave=1;
+1 row(s) affected
+SELECT ServiceName,COUNT(*) AS copies FROM handover_flat WHERE ServiceID=1 GROUP BY ServiceName;
+ServiceName
+Economy Parcel
+Standard Parcel
+copies
+1
+1999
+D2
+UPDATE service SET ServiceName='Economy Parcel' WHERE ServiceID=1;
+1 row(s) affected
+SELECT ServiceID,ServiceName FROM service WHERE ServiceID=1;
+ServiceID
+1
+ServiceName
+Economy Parcel
+D3
+UPDATE service SET ServiceName='Economy Parcel' WHERE ServiceID=1;
+1 row(s) affected
+SELECT ServiceID,ServiceName FROM service WHERE ServiceID=1;
+ServiceID
+1
+ServiceName
+Economy Parcel
+Cause: VID → VName. D1 ends with two names for one service. D2 and D3 hold one copy.
+Update: CoordinatorName changed on one assignment (D2)
+D1
+UPDATE handover_flat SET CoordinatorName='Renamed Person' WHERE SenderID=1 AND ServiceID=1 AND DispatchWave=1;
+7
+1 row(s) affected
+SELECT CoordinatorName,COUNT(*) AS copies FROM handover_flat WHERE CoordinatorID=30 GROUP BY CoordinatorName;
+CoordinatorName
+Renamed Person
+Asha Rao 030
+copies
+1
+219
+D2
+UPDATE assignment SET CoordinatorName='Renamed Person' WHERE SenderID=1 AND ServiceID=1;
+1 row(s) affected
+SELECT CoordinatorID,CoordinatorName,COUNT(*) AS copies FROM assignment WHERE CoordinatorID=(SELECT
+    CoordinatorID FROM (SELECT CoordinatorID FROM assignment WHERE SenderID=1 AND ServiceID=1) t) GROUP BY
+    CoordinatorID,CoordinatorName;
+CoordinatorID
+30
+30
+CoordinatorName
+Renamed Person
+Asha Rao 030
+D3
+UPDATE coordinator SET CoordinatorName='Renamed Person' WHERE CoordinatorID=30;
+1 row(s) affected
+SELECT * FROM coordinator WHERE CoordinatorID=30;
+copies
+1
+54
+CoordinatorID
+30
+CoordinatorName
+Renamed Person
+Hub
+Chennai
+Cause: CID → CName is a transitive dependency left inside assignment. D1 fails the same way. D3 holds one row per
+coordinator.
+Update: RouteFactor changed on one observation (D2)
+D1
+UPDATE handover_flat SET RouteFactor=1.10 WHERE SenderID=1 AND ServiceID=1 AND DispatchWave=1;
+1 row(s) affected
+SELECT ServiceBand,RouteFactor,COUNT(*) AS copies FROM handover_flat WHERE ServiceBand='High' GROUP BY
+    ServiceBand,RouteFactor;
+ServiceBand
+High
+High
+RouteFactor
+1.10
+1.00
+copies
+1
+2140
+D2
+UPDATE observation SET RouteFactor=1.10 WHERE SenderID=1 AND ServiceID=1 AND DispatchWave=1;
+1 row(s) affected
+SELECT ServiceBand,RouteFactor,COUNT(*) AS copies FROM observation WHERE ServiceBand=(SELECT b FROM (SELECT
+    ServiceBand b FROM observation WHERE SenderID=1 AND ServiceID=1 AND DispatchWave=1) t) GROUP BY ServiceBand,
+    RouteFactor;
+ServiceBand
+High
+High
+RouteFactor
+1.10
+1.00
+D3
+UPDATE band SET RouteFactor=1.10 WHERE ServiceBand='High';
+1 row(s) affected
+SELECT * FROM band WHERE ServiceBand='High';
+copies
+1
+2140
+8
+ServiceBand
+High
+RouteFactor
+1.10
+Cause: Comp → Band → RF is left inside observation. One band now has two factors. D1 fails the same way; D3 holds
+one row per band.
+Every demonstration ran inside a transaction that was rolled back.
+Rows affected by renaming ServiceID = 1 (measured)
+Design
+D1
+D2
+D3
+10,000
+2,000
+1
+1
+100,000
+20,000
+1
+1
+600,000
+120,000
+1
+1
+If the identifier ServiceID itself were renumbered, all referencing rows would change too. Counted (not executed): D1
+2,000, 20,000, 120,000; D2 and D3 2,501, 25,001, 150,001. Normalization removes repeated names, not necessary
+foreign keys.
+Repeated facts (copies beyond the first)
+Fact
+SName
+SName
+SName
+VName
+VName
+VName
+CName
+CName
+CName
+Hub
+Hub
+Hub
+Band
+Band
+Band
+RF
+RF
+RF
+Design
+D1
+D2
+D3
+D1
+D2
+D3
+D1
+D2
+D3
+D1
+D2
+D3
+D1
+D2
+D3
+D1
+D2
+D3
+10,000
+9,500
+0
+0
+9,995
+0
+0
+9,950
+2,450
+0
+9,950
+2,450
+0
+9,899
+9,899
+0
+9,997
+9,997
+0
+100,000
+95,000
+0
+0
+99,995
+0
+0
+99,950
+24,950
+0
+99,950
+24,950
+0
+99,899
+99,899
+0
+99,997
+99,997
+0
+600,000
+570,000
+0
+0
+599,995
+0
+0
+599,950
+149,950
+0
+599,950
+149,950
+0
+599,899
+599,899
+0
+599,997
+599,997
+0
+Counted as stored rows minus distinct determinant values (senders, 5 services, 50 coordinators, 101 completion values,
+3 bands). RG repeats like SName; Code and VW repeat like VName. In D2, CoordinatorName still repeats once per
+assignment and RouteFactor once per observation.
+Storage: measurements and estimates
+Measure
+Measured: allocated tablespace file
+bytes
+Measured: allocated tablespace file
+bytes
+Measured: allocated tablespace file
+bytes
+Design
+D1
+10,000
+9,441,280
+100,000
+23,072,768
+600,000
+92,278,784
+D2 1,085,440
+23,539,712
+60,960,768
+D3 1,679,360
+28,094,464
+72,855,552
+9
+Measure
+InnoDB estimate: data + index length D1
+InnoDB estimate: data + index length D2
+InnoDB estimate: data + index length D3
+My estimate: redundant CName text
+bytes (copies x average length)
+My estimate: redundant CName text
+bytes (copies x average length)
+My estimate: redundant CName text
+bytes (copies x average length)
+Design
+D1
+10,000
+1,835,008
+737,280
+1,032,192
+133,258
+100,000
+14,712,832
+7,077,888
+11,370,496
+1,339,740
+600,000
+80,904,192
+36,847,616
+47,415,296
+8,041,850
+D2 32,812
+334,432
+2,009,960
+D3 0
+0
+0
+MySQL 8.0, InnoDB, one file per table. File allocation grows in blocks, so small sizes are distorted. D3 uses more space
+than D2 here: its foreign keys add secondary indexes (notably on observation.Comp and assignment.CID), which cost
+more than the Band and RF columns they remove. D3 is justified by consistency, not by being the smallest. The
+text-byte estimate excludes row and index overhead.
+Design decision for the new read and update pattern
+Modify. Keep D3 as the source of truth, and add a read-optimized tracking table (or view, if tests show it is fast enough)
+for the 55,000 look-ups per hour, an average of about 15 per second. A MySQL view stores no data, so a summary
+table refreshed after each six-hourly reconciliation is the option if the join is too slow. Readers then see data as of the
+last committed batch, which matches the correction cycle. Refresh it in one transaction so no half-updated result is
+visible. Look-up speed was not benchmarked here.
+10
