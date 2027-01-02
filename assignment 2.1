@@ -1,0 +1,51 @@
+DATABASE MANAGEMENT SYSTEMS
+ASSIGNMENT 1.1 – CO2
+
+
+CO2: Apply the relational model, relational algebra, SQL query structures, and views to solve database querying and data manipulation problems.
+Nature of Assignment: Individual
+Duration: 1 Week
+Total Marks: 7
+Submission Date: __________________
+
+
+Assignment Title: Relational Design and Validation for Courier Handover Completion (Total 	Marks - 7)
+Duration: 1 week
+
+Scenario – Courier Handover Completion
+Handover sheets mix sender addresses, service labels and repeated coordinator details. A coordinator is assigned to a sender/service pair across dispatch waves; edits require changing many handover lines. One observation is identified by (SenderID,ServiceID,DispatchWave). SenderID determines SenderName and RouteGroup; ServiceID and unique ServiceCode identify one catalog object and its ServiceName/VolumeWeight. Assignment scope {SenderID, ServiceID} determines CoordinatorID; CoordinatorID determines CoordinatorName and Hub. The full observation key determines integer Completion, from 0 to 100. Under the fixed fictional policy, Completion determines ServiceBand, and ServiceBand determines RouteFactor.
+The test sizes are 10,000, 100,000 and 600,000 observations. Each actor has five required catalog items observed in four periods, so the three populations contain 500, 5,000 and 30,000 actors. All fourteen attributes and all additional assumptions are stated explicitly; no live organizational data are claimed.
+Design Challenge:
+A promotion generates 55,000 sender tracking look-ups per hour, with reconciled handover corrections committed every six hours.
+Reassess the SwiftSpan Parcels design for the new read/update pattern and defend a retain, modify or redesign decision. Case: Courier Handover Completion.
+
+TASK 1 – Design Alternative Relational Schemas	5 Marks
+
+Design three genuinely different decompositions for SwiftSpan Parcels, separating sender identity, service descriptions, assignments and observations. Case: Courier Handover Completion.
+Change the placement of facts and dependencies. Renaming SERVICE or arbitrarily splitting columns does not create another design. Case: Courier Handover Completion.
+Your proposed designs must include:
+●	Keep a flat SwiftSpan Parcels relation as the repeated-data baseline, with its logical observation key declared. Case: Courier Handover Completion.
+●	Construct a partial design that removes identity/catalog repetitions but still stores operator and policy consequences redundantly. Case: Courier Handover Completion.
+●	Construct a BCNF design for the declared SwiftSpan Parcels dependencies, including the fixed value-to-band policy. Case: Courier Handover Completion.
+●	Declare every primary/candidate key and reference, including the alternate ServiceCode business identifier. Case: Courier Handover Completion.
+●	Draw each decomposition with the determinant-based links used in the implementation. Case: Courier Handover Completion.
+●	Explain why each design is worth testing against the stated SwiftSpan Parcels update and query workload. Case: Courier Handover Completion.
+
+Evidence Expected
+Three meaningfully different relational schemas with keys, schema diagrams and justification.
+TASK 2 – Identify the Functional Dependencies	2 Marks
+
+Derive functional dependencies from the explicit SwiftSpan Parcels rules, not from incidental patterns in generated rows. Case: Courier Handover Completion.
+Discuss:
+●	State each dependency involving SenderID, ServiceID, assignments and the fixed Completion policy, with its justification. Case: Courier Handover Completion.
+●	Classify full, partial and transitive dependencies relative to {SenderID, ServiceID, DispatchWave}. Case: Courier Handover Completion.
+●	Reject apparent dependencies caused only by the generated RouteGroup cohorts or one observed DispatchWave. Case: Courier Handover Completion.
+
+For every accepted dependency, identify the business rule that makes it hold in all valid SwiftSpan Parcels states. Case: Courier Handover Completion.
+Evidence Expected
+Correct identification and justification of the functional dependencies.
+MARK DISTRIBUTION
+Task	Marks
+Task 1 – Alternative Schemas	5
+Task 2 – Functional Dependencies	2
+TOTAL	7
