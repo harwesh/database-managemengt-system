@@ -1,0 +1,261 @@
+DBMS Assignment 1.4 – Meridian Museum Page 1
+DATABASE MANAGEMENT SYSTEMS
+ASSIGNMENT 1.4 – CO1 | Design, Analyse and Validate a Storage and Indexing Strategy for the Museum
+Condition-Report Database
+Case: Meridian Museum – Collection Loans and Exhibition Planning
+Name: __________________________ Register No.: __________________________
+Submission Date: __________________ Total Marks: 16
+Introduction
+Meridian Museum manages 8 collection units, 35 curators, 1,200 lenders and 9,000 catalogued artifacts. The database must
+distinguish legal ownership from temporary custody, link loans to exhibition placements, and attach condition evidence to the
+physical artifact and the relevant custody period. An artifact may have successive loans, and a curator may also act as a
+lender.
+Design decision: Modify the original relational/EER design. Retain stable artifact, lender, curator, loan and exhibition
+identities, but replace the assumption of one lender-owner per artifact with a time-aware ARTIFACT_OWNER association.
+Keep LOAN/CUSTODY as a separate association. This supports shared ownership and changing ownership shares without
+rewriting existing loan history.
+TASK 10 – Compare with File-Based, Network and Hierarchical Models (4
+Marks)
+10.1 Selected relational design and navigational access paths
+COLLECTION_UNIT(UnitID PK, UnitName)
+LENDER(LenderID PK, Name, ContactDetails)
+CURATOR(CuratorID PK, Name, UnitID FK)
+ARTIFACT(ArtifactID PK, AccessionNo UNIQUE, Title, UnitID FK)
+LOAN(LoanID PK, LenderID FK, StartDate, EndDate, Status)
+LOAN_ITEM(LoanID FK, ArtifactID FK, PK(LoanID, ArtifactID),
+CustodyStart, CustodyEnd, CustodyStatus)
+EXHIBITION(ExhibitionID PK, Name, StartDate, EndDate)
+DISPLAY_SLOT(ExhibitionID FK, SlotNo, Gallery, PK(ExhibitionID, SlotNo))
+PLACEMENT(PlacementID PK, ArtifactID FK, ExhibitionID,
+SlotNo, DisplayFrom, DisplayTo,
+FK(ExhibitionID, SlotNo) -> DISPLAY_SLOT)
+CONDITION_REPORT(ReportID PK, ArtifactID FK, LoanID FK NULL,
+ReportDate, ReportStage, Findings, ReportedBy FK->CURATOR)
+ARTIFACT_OWNER(ArtifactID FK, LenderID FK, ValidFrom, ValidTo,
+SharePercent, PK(ArtifactID, LenderID, ValidFrom))
+The operational path for a loan is LENDER → LOAN → LOAN_ITEM → ARTIFACT. Exhibition inventory follows EXHIBITION
+→ DISPLAY_SLOT → PLACEMENT → ARTIFACT. Condition evidence follows ARTIFACT → CONDITION_REPORT and,
+where applicable, the relevant LOAN. Ownership is reached separately through ARTIFACT → ARTIFACT_OWNER →
+LENDER. This separation prevents a change in legal ownership from silently changing the lender responsible for an existing
+custody period.
+Hierarchical model: A tree can represent an exhibition as a root, display slots as children and placed artifacts as
+descendants. A separate lender-rooted tree can show loans and loan items. However, an artifact with successive loans,
+shared owners or several condition reports is naturally connected to multiple parents/paths. A single tree duplicates artifact
+nodes or forces one path to be treated as authoritative. Updating a duplicated artifact or report can create inconsistencies.
+EXHIBITION
+nnn DISPLAY_SLOT
+nnn PLACEMENT
+nnn ARTIFACT
+nnn CONDITION_REPORT (tree copy/path)
+LENDER
+nnn LOAN
+nnn LOAN_ITEM
+nnn ARTIFACT (same artifact may recur)
+Network model: A network model can represent many-to-many paths using owner–member sets. Example sets are
+LENDER-LOAN (one lender owns many loan occurrences), LOAN-LOAN_ITEM (one loan contains many items),
+ARTIFACT-LOAN_ITEM (one artifact may participate in successive custody periods), and ARTIFACT-CONDITION_REPORT
+(one artifact has many reports). Separate ARTIFACT-ARTIFACT_OWNER-LENDER membership can represent multiple
+legal owners. Network navigation is more flexible than a tree but requires programs to follow predefined set paths and
+manage pointer-style navigation.
+DBMS Assignment 1.4 – Meridian Museum Page 2
+File processing: Separate lender, loan, exhibition and report files can be processed sequentially or by application-specific
+lookup files. Each application may keep its own artifact description and lender name. The same artifact can then have
+inconsistent titles or identifiers in loan and gallery files. Cross-file validation, concurrent changes, recovery and shared
+queries must be programmed separately. This is the least suitable approach for the case.
+10.2 One-person/multiple-loan participation and two query traces
+A person can appear as lender in multiple LOAN records, and a curator can also appear as a lender. These are separate
+roles even when they refer to the same real person. The model should not force CuratorID and LenderID to be equal; if the
+museum later needs unified person identity, a PERSON supertype with CURATOR and LENDER role subtypes can be
+introduced. Each LOAN has its own custody dates and each LOAN_ITEM identifies the artifact during that custody interval.
+CONDITION_REPORT records are tied to ArtifactID and may reference LoanID to identify the custody event.
+Query A – exhibition inventory with lender and current custody interval: Start from EXHIBITION, navigate to
+DISPLAY_SLOT and PLACEMENT, then ARTIFACT; optionally join LOAN_ITEM and LOAN to identify the custody period
+covering the display date. A hierarchical exhibition tree handles the first path well but struggles to jump to a lender-rooted
+loan tree. A network model follows the ARTIFACT-LOAN_ITEM and LOAN-LENDER sets. File processing requires cross-file
+matching. Relational SQL uses joins and date predicates.
+SELECT e.Name, ds.SlotNo, a.ArtifactID, a.Title,
+l.LoanID, l.LenderID, li.CustodyStart, li.CustodyEnd
+FROM EXHIBITION e
+JOIN PLACEMENT p ON p.ExhibitionID = e.ExhibitionID
+JOIN DISPLAY_SLOT ds
+ON ds.ExhibitionID = p.ExhibitionID AND ds.SlotNo = p.SlotNo
+JOIN ARTIFACT a ON a.ArtifactID = p.ArtifactID
+LEFT JOIN LOAN_ITEM li ON li.ArtifactID = a.ArtifactID
+AND p.DisplayFrom <= li.CustodyEnd
+AND p.DisplayTo >= li.CustodyStart
+LEFT JOIN LOAN l ON l.LoanID = li.LoanID
+WHERE e.ExhibitionID = :exhibition_id;
+Query B – condition evidence for an artifact during a particular loan: Start at ARTIFACT, select LOAN_ITEM for the loan
+period, then retrieve CONDITION_REPORT rows for that artifact and loan (including pre/post-loan stages). In a tree, the
+report may be duplicated under each loan occurrence. In a network model, navigate artifact-to-report and artifact-to-loan-item
+sets. In file processing, scan or index report files and match artifact/loan identifiers. In a relational DBMS, use a keyed join.
+SELECT a.ArtifactID, a.Title, l.LoanID,
+li.CustodyStart, li.CustodyEnd,
+cr.ReportID, cr.ReportDate, cr.ReportStage, cr.Findings
+FROM ARTIFACT a
+JOIN LOAN_ITEM li ON li.ArtifactID = a.ArtifactID
+JOIN LOAN l ON l.LoanID = li.LoanID
+LEFT JOIN CONDITION_REPORT cr
+ON cr.ArtifactID = a.ArtifactID AND cr.LoanID = l.LoanID
+WHERE a.ArtifactID = :artifact_id
+AND l.LoanID = :loan_id
+ORDER BY cr.ReportDate;
+10.3 Three-schema architecture and DBMS concurrency
+External/operational view: Exhibition staff see an exhibition inventory view with artifact description, slot, display dates and
+custody status. Registrar staff see loan and lender details. Conservators see artifact condition history, report stage and linked
+loan. These views hide irrelevant tables and enforce role-appropriate access.
+Conceptual/shared model: The conceptual schema defines ARTIFACT, LENDER, CURATOR, LOAN, LOAN_ITEM,
+EXHIBITION, DISPLAY_SLOT, PLACEMENT, CONDITION_REPORT and ARTIFACT_OWNER, along with their keys,
+participation constraints and temporal rules. It is independent of physical file organization.
+Internal schema: The DBMS stores tables in pages/files and uses indexes such as B+ tree indexes on ArtifactID, LoanID,
+LenderID, ExhibitionID and report dates. Composite indexes can support common paths, for example LOAN_ITEM(ArtifactID,
+CustodyStart, CustodyEnd), PLACEMENT(ExhibitionID, SlotNo) and CONDITION_REPORT(ArtifactID, ReportDate). Exact
+index choice should be confirmed with query plans and workload measurements.
+When two users update the same operational record, the transaction manager coordinates the work. The concurrency-control
+component uses locks or a multiversion concurrency-control (MVCC) mechanism; the scheduler/isolation rules prevent
+invalid interleavings. The buffer manager handles cached pages, the log manager records changes for recovery, and
+commit/rollback ensures atomicity. For example, a loan clerk updating CustodyEnd and a conservator adding a report must
+not produce a report linked to a nonexistent or incorrectly closed custody event. Foreign-key, date and transaction checks
+protect this workflow.
+TASK 11 – Recommend and Defend the Final Design (4 Marks)
+DBMS Assignment 1.4 – Meridian Museum Page 3
+11.1 Recommended alternative
+Recommend a normalized relational design with explicit association tables and temporal constraints. It best preserves
+custody periods and condition evidence because a LOAN is a custody agreement, LOAN_ITEM records which artifact is in
+that loan and for what interval, and CONDITION_REPORT records evidence about the physical artifact and optionally the
+loan occurrence. Ownership is represented independently by ARTIFACT_OWNER.
+Requirement-to-design trace:
+Requirement Entity / key / constraint
+Unique physical object ARTIFACT(ArtifactID PK, AccessionNo UNIQUE)
+Lender and loan identity LENDER(LenderID PK); LOAN(LoanID PK, LenderID FK)
+Multiple artifacts in a loan LOAN_ITEM PK(LoanID, ArtifactID); one row per artifact in that loan
+Successive custody periods LOAN_ITEM has CustodyStart and CustodyEnd; prevent invalid overlapping active custody intervals
+for the same artifact
+Exhibition slot identity DISPLAY_SLOT PK(ExhibitionID, SlotNo); PLACEMENT references that composite key
+Condition evidence CONDITION_REPORT(ReportID PK, ArtifactID FK, LoanID nullable FK, ReportStage, ReportDate)
+Shared and changing ownership ARTIFACT_OWNER with ArtifactID, LenderID, ValidFrom, ValidTo, SharePercent
+The stated case provides population sizes but no database implementation output, execution plan, timing measurements or
+test logs. Therefore no measured query time or successful test result can honestly be claimed. The following are validation
+tests to execute; their expected outcomes are design assertions, not observed experimental results:
+• Insert an artifact with two owners whose valid shares total 100%; the ownership rule should accept it.
+• Attempt overlapping ownership periods for the same owner/artifact and conflicting share totals; the temporal and aggregate
+rules should reject invalid states.
+• Create two successive LOAN_ITEM custody periods for one artifact; both must remain queryable after ownership changes.
+• Attach condition reports to the artifact and relevant loan; reports must remain available after loan closure or ownership
+transfer.
+• Attempt a placement whose exhibition/slot does not exist or whose display dates conflict with the intended policy; referential
+and temporal validation should reject it.
+Some constraints, especially the sum of ownership shares across rows and non-overlap of date intervals, are
+cross-row/cross-table rules. Depending on the DBMS, enforce them with deferred constraint triggers, exclusion constraints,
+serializable transactions or controlled stored procedures. A simple row-level CHECK cannot validate a sum across multiple
+owners.
+11.2 Growth to 100,000 lenders and remaining limitations
+Increasing the generated lender population from 1,200 to 100,000 does not change the logical model, but increases the
+importance of selective indexes, query plans, statistics, and pagination. Index LENDER by its primary key and useful search
+attributes; index LOAN(LenderID, StartDate), LOAN_ITEM(ArtifactID, CustodyStart, CustodyEnd),
+ARTIFACT_OWNER(ArtifactID, ValidFrom, ValidTo), and CONDITION_REPORT(ArtifactID, ReportDate). Avoid indexing
+every column because indexes consume storage and increase insert/update cost. Consider partitioning only if measured
+volume and maintenance needs justify it.
+Limitations include the definition of a 'current' owner, treatment of ownership share changes, time-zone/date precision,
+whether an artifact can be in multiple simultaneous custody agreements, and whether one condition report can cover several
+artifacts. The proposed model assumes shares are valid over explicit date intervals and that total active ownership shares for
+an artifact equal 100%. It also assumes one physical artifact is identified by one stable ArtifactID. These assumptions must be
+confirmed by museum policy.
+TASK 12 – Re-evaluate and Adapt the Design (8 Marks)
+A. Impact Analysis (2 Marks)
+The original assumption invalidated is that each artifact has exactly one current lender/owner and that a lender reference on
+ARTIFACT is sufficient to describe the legal relationship. Shared legal ownership means an artifact can have several owners
+at the same time, and ownership shares can change over time. A single LenderID column cannot represent multiple owners,
+percentages or history.
+DBMS Assignment 1.4 – Meridian Museum Page 4
+Affected structures include ARTIFACT, LENDER, any original ARTIFACT–LENDER association, loan/custody relations and
+operational views. The old business key (ArtifactID) remains a stable key for the physical object, but it cannot identify an
+ownership fact. An ownership fact needs at least ArtifactID, LenderID and a temporal start boundary; a version key such as
+(ArtifactID, LenderID, ValidFrom) distinguishes successive ownership periods for the same pair.
+Temporal rules include ValidFrom < ValidTo, no overlapping periods for the same owner/artifact unless explicitly allowed, and
+total active ownership share equal to 100% at each relevant time. Ownership validity is independent of
+Loan.StartDate/EndDate and LOAN_ITEM.CustodyStart/CustodyEnd. A transfer during a loan changes the ownership history
+but must not rewrite the loan's original lender/custodian or erase condition evidence.
+At the external level, an ownership view must show multiple owners and shares while existing custody views continue to show
+the lender on the loan. At the conceptual level, replace the single-owner attribute/one-to-many association with
+ARTIFACT_OWNER. At the internal level, add indexes on (ArtifactID, ValidFrom, ValidTo) and (LenderID, ValidFrom,
+ValidTo), plus transaction-safe checks for share totals and date overlaps.
+B. Evaluation of the Original Design (2 Marks)
+The original EXHIBITION representation should remain stable if it records display placement separately from ownership.
+EXHIBITION, DISPLAY_SLOT and PLACEMENT identify where and when an artifact is displayed; they should not store a
+single owner as part of the slot or placement identity. A change in ownership must not change PlacementID or the artifact's
+AccessionNo.
+Stable identifiers include ArtifactID, LoanID, ExhibitionID, PlacementID, ReportID, LenderID and CuratorID. Constraints that
+must change include the one-owner-per-artifact rule and any direct ARTIFACT.LenderID dependency. The ownership
+association must now support multiple concurrent owners and dated versions. The loan's LenderID remains the lender party
+to that loan unless the contract is formally amended; ownership changes do not automatically transfer custody obligations.
+Two rejected alternatives remain unsuitable. A file-based design would require coordinated updates to multiple ownership
+and loan files and is vulnerable to inconsistent histories. A pure hierarchical tree cannot naturally represent an artifact with
+several owners, successive loans and multiple reports without duplication. A network model can represent multi-parent links,
+but the relational design provides declarative keys, joins, views and constraints more conveniently for this case.
+C. Adaptation / Redesign (2 Marks)
+Decision: MODIFY the model. Add a temporal many-to-many ARTIFACT_OWNER association; retain LOAN and
+LOAN_ITEM as separate custody relations. Do not replace the custody association with ownership.
+LENDER
+^
+| FK LenderID
+|
+ARTIFACT 1 ----< ARTIFACT_OWNER >---- 1 LENDER
+| (associative entity)
+| PK(ArtifactID, LenderID, ValidFrom)
+| SharePercent, ValidFrom, ValidTo
+|
++----< LOAN_ITEM >---- LOAN ---- LENDER
+| custody dates
+|
++----< CONDITION_REPORT
+|
++----< PLACEMENT >---- DISPLAY_SLOT ---- EXHIBITION
+The old direct ARTIFACT-to-single-LENDER ownership association is replaced by ARTIFACT_OWNER. The
+ARTIFACT-to-LOAN_ITEM-to-LOAN custody association is retained and is not versioned by ownership changes. Ownership
+history is versioned using ValidFrom and ValidTo. A curator who privately lends an object is represented as a LENDER
+role/person for the loan; the curator role remains a separate relationship.
+Migration: For every existing artifact with one recorded lender, create one ARTIFACT_OWNER row with the known share
+(normally 100%) and the best-supported effective start date. If the historical start date is unknown, record an explicit
+'unknown/legacy' provenance value or migration note rather than inventing a date. Preserve the old lender value in the
+original loan records and retain all LOAN_ITEM custody dates and CONDITION_REPORT links. Validate that every artifact
+has an ownership record where required, that shares total 100% for each effective date, and that no custody or report rows
+were lost. Keep a reconciliation table or migration audit log until sign-off.
+D. Evidence-Based Defence (2 Marks)
+The new identity rule is that ArtifactID identifies the physical object, while (ArtifactID, LenderID, ValidFrom) identifies an
+ownership-period record. LoanID identifies a custody agreement; (LoanID, ArtifactID) identifies the artifact's participation in
+that loan. ReportID identifies condition evidence. These keys deliberately describe different facts.
+DBMS Assignment 1.4 – Meridian Museum Page 5
+Migration validation query: The following example checks that the ownership shares for every artifact sum to 100% on a
+selected date. It can reveal missing owner rows, duplicate/misdated records or incomplete share migration. Adapt date syntax
+to the selected DBMS.
+SELECT a.ArtifactID, COALESCE(SUM(ao.SharePercent), 0) AS TotalShare
+FROM ARTIFACT a
+LEFT JOIN ARTIFACT_OWNER ao
+ON ao.ArtifactID = a.ArtifactID
+AND ao.ValidFrom <= :check_date
+AND (ao.ValidTo IS NULL OR ao.ValidTo > :check_date)
+GROUP BY a.ArtifactID
+HAVING COALESCE(SUM(ao.SharePercent), 0) <> 100;
+A second reconciliation should compare pre-migration and post-migration counts of artifacts, loans, loan-item custody rows
+and condition reports. Any missing custody row or report is a migration failure even if ownership shares total 100%.
+Generated data must now include more than one owner for selected artifacts, varied share percentages, and ownership
+change events that occur during an active loan. The number of ARTIFACT_OWNER rows will exceed the number of artifacts
+when artifacts have multiple owners or multiple ownership periods. LOAN_ITEM and CONDITION_REPORT row counts
+should not change merely because ownership is expanded. The exact new relationship counts depend on the generated
+ownership scenarios and must be reported from the implementation, not guessed.
+Existing operational views can preserve their interface: a loan/custody view continues to expose the contractual lender from
+LOAN, while a new or revised ownership view exposes all owners and shares. If an old artifact view exposed one current
+lender, it can be retained as a compatibility view only if it clearly defines which owner is shown (for example, majority owner);
+otherwise it should be replaced with a multi-row ownership view.
+The cost is an additional join for ownership-aware queries, more ARTIFACT_OWNER rows, temporal index maintenance,
+and transaction-safe validation of share totals and overlaps. Queries must distinguish 'who owns the artifact now?' from 'who
+lent it during this loan?' and 'what condition was recorded at handover?'. This added complexity is justified because the new
+requirement explicitly separates mutable legal ownership from continuing custody and historical condition evidence.
+Final Conclusion
+The appropriate response is to modify, not discard, the relational loan coordination model. Add ARTIFACT_OWNER as a
+temporal many-to-many association for shared legal ownership and changing shares. Keep LOAN_ITEM as the
+custody-period record and CONDITION_REPORT as durable evidence linked to the physical artifact and, where relevant, a
+loan. Keep exhibition placements independent. This design represents the new rule while preserving stable identifiers,
+historical records and existing operational custody workflows.
+End of Assignment
